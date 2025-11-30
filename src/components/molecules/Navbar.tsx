@@ -1,62 +1,34 @@
-import Button from "../atoms/Button";
-import { Package, ShoppingCart, LogOut } from "lucide-react";
+import React from "react";
 
-type NavbarProps = {
-    usuario?: { nombre?: string } | null;
+type Props = {
+    usuario?: { name?: string; email?: string } | null;
     cartCount?: number;
-    onLogout?: () => void;
     onViewCart?: () => void;
+    onLogout?: () => void;
 };
 
-export default function Navbar({
-                                   usuario,
-                                   cartCount = 0,
-                                   onLogout,
-                                   onViewCart,
-                               }: NavbarProps) {
+export default function Navbar({ usuario, cartCount = 0, onViewCart, onLogout }: Props) {
     return (
-        <nav className="navbar navbar-expand-lg navbar-dark sticky-top shadow"
-             style={{ background: "linear-gradient(to right, #7e22ce, #2563eb)" }}>
-
+        <nav className="navbar navbar-dark bg-dark py-3">
             <div className="container">
+                <a className="navbar-brand fw-bold text-white" href="#">
+                    🎮 Gamer Store
+                </a>
 
-                {/* LOGO */}
-                <div className="d-flex align-items-center gap-2">
-                    <Package size={36} />
-                    <span className="navbar-brand fw-bold fs-4">GAMER STORE</span>
-                </div>
-
-                {/* BOTONES */}
                 <div className="d-flex align-items-center gap-3">
-
-                    {/* CARRITO */}
-                    <button
-                        onClick={onViewCart}
-                        className="btn btn-warning d-flex align-items-center gap-2"
-                    >
-                        <ShoppingCart size={18} />
-                        <span>Carrito ({cartCount})</span>
+                    <button className="btn btn-outline-light" onClick={onViewCart}>
+                        Carrito ({cartCount})
                     </button>
 
-                    {/* USUARIO */}
                     {usuario ? (
                         <>
-                            <div className="bg-light bg-opacity-25 px-3 py-2 rounded text-white">
-                                {usuario.nombre}
-                            </div>
-
-                            <button
-                                onClick={onLogout}
-                                className="btn btn-danger d-flex align-items-center gap-2"
-                            >
-                                <LogOut size={16} />
-                                Salir
+                            <span className="text-white">Hola, {usuario.name}</span>
+                            <button className="btn btn-warning" onClick={onLogout}>
+                                Cerrar sesión
                             </button>
                         </>
                     ) : (
-                        <button className="btn btn-light text-primary fw-semibold">
-                            Ingresar
-                        </button>
+                        <span className="text-muted">Invitado</span>
                     )}
                 </div>
             </div>

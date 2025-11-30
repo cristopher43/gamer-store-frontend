@@ -1,30 +1,106 @@
 import Navbar from "../components/molecules/Navbar";
+import React from "react";
 
 type CartItemType = {
-    id?: number | string;
-    name?: string;
-    nombre?: string;
-    price: number;
+    id: number;
+    nombre: string;
+    precio: number;
     cantidad: number;
 };
 
-type Props = {
-    carrito?: CartItemType[];
-    onBack?: () => void;
+type User = {
+    id: number;
+    name: string;
+    email: string;
 };
 
-export default function CheckoutPage({ carrito = [], onBack }: Props) {
-    const total = carrito.reduce((s, i) => s + i.price * i.cantidad, 0);
+type Props = {
+    carrito: CartItemType[];
+    setCarrito: (c: CartItemType[]) => void;
+    usuario: User | null;
+    onBack: () => void;
+};
 
-    const handleFinalizarCompra = () => {
-        alert("¡Compra finalizada! 🎉");
-        // Aquí luego puedes llamar a tu backend
+export default function CheckoutPage({ carrito, setCarrito, usuario, onBack }: Props) {
+    const total = carrito.reduce((s, i) => s + i.precio * i.cantidad, 0);
+
+    const handleFinalizarCompra = async () => {
+        if (!usuario) {
+            alert("Debes iniciar sesión para comprar.");
+            return;
+        }
+
+        if (carrito.length === 0) {
+            alert("El carrito está vacío.");
+            return;
+        }
+
+        try {
+            // 1. Crear venta
+            const ventaRes = await fetch("http://localhost:3000/api/v1/ventas", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${localStorage.getItem("token")}`,
+                },
+                body: JSON.stringify({
+                    usuarioId: usuario.id,
+                    items: carrito.map((item) => ({
+                        productoId: item.id,
+                        cantidad: item.cantidad,
+                    })),
+                }),
+            });
+
+            const venta = await ventaRes.json();
+
+            if (!ventaRes.ok) {
+                alert(venta.message || "Error al crear la venta");
+                return;
+            }
+
+            // 2. Crear boleta
+            const boletaRes = await fetch("http://localhost:3000/api/v1/boletas", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${localStorage.getItem("token")}`,
+                },
+                body: JSON.stringify({
+                    ventaId: venta.id,
+                    cliente: usuario.name,
+                    rut: "Sin-Rut",
+                }),
+            });
+
+            const boleta = await boletaRes.json();
+
+            if (!boletaRes.ok) {
+                alert("Venta creada pero error al generar boleta");
+                return;
+            }
+
+            alert(`Compra realizada con éxito. Boleta Nº: ${boleta.numero}`);
+
+            // 3. Vaciar carrito
+            setCarrito([]);
+
+        } catch (error) {
+            alert("Error de conexión con el servidor");
+            console.error(error);
+        }
     };
 
     return (
         <div
-            className="min-vh-100"
+            className="d-flex flex-column"
             style={{
+                width: "100vw",
+                minHeight: "100vh",
+                height: "auto",
+                margin: 0,
+                padding: 0,
+                overflowX: "hidden",
                 background:
                     "linear-gradient(135deg, #1f2937 0%, #7e22ce 50%, #1f2937 100%)",
             }}
@@ -38,127 +114,63 @@ export default function CheckoutPage({ carrito = [], onBack }: Props) {
                     <h1 className="display-4 fw-bold text-white mb-0">CHECKOUT</h1>
                 </div>
 
-                {/* CONTENEDOR PRINCIPAL */}
                 <div
                     className="card bg-dark text-white border-2 p-4"
                     style={{ borderColor: "#a855f7" }}
                 >
-                    {/* RESUMEN */}
-                    <div className="mb-4">
-                        <h2 className="fs-3 fw-bold mb-4"> Resumen de Compra</h2>
+                    <h2 className="fs-3 fw-bold mb-4">Resumen de Compra</h2>
 
-                        {carrito.length === 0 ? (
-                            <div className="text-center py-5">
-                                <div style={{ fontSize: "4rem" }} className="mb-3">
-                                    🛒
-                                </div>
-                                <p className="text-muted fs-5">Tu carrito está vacío</p>
-                            </div>
-                        ) : (
-                            <div className="d-flex flex-column gap-3">
-                                {carrito.map((item, index) => (
-                                    <div
-                                        key={item.id ?? index}
-                                        className="card bg-black border p-3 text-white"
-                                        style={{ borderColor: "#4b5563" }}
-                                    >
-                                        <div className="d-flex justify-content-between align-items-center">
-                                            {/* NOMBRE + CANTIDAD */}
-                                            <div>
-                                                <p className="fw-bold mb-1 text-white">
-                                                    {item.nombre || item.name || "Producto"}
-                                                </p>
-                                                <p className="mb-0 fw-semibold" style={{ color: "#22d3ee" }}>
-                                                    Cantidad: {item.cantidad}
-                                                </p>
-                                            </div>
-
-                                            {/* PRECIO TOTAL POR PRODUCTO */}
-                                            <div className="text-end">
-                                                <p
-                                                    className="fs-4 fw-bold mb-0"
-                                                    style={{ color: "#22d3ee" }}
-                                                >
-                                                    ${(item.price * item.cantidad).toFixed(2)}
-                                                </p>
-                                            </div>
-                                        </div>
+                    {carrito.length === 0 ? (
+                        <p className="text-center text-muted fs-5">Tu carrito está vacío.</p>
+                    ) : (
+                        carrito.map((item) => (
+                            <div
+                                key={item.id}
+                                className="card bg-black border p-3 mb-3 text-white"
+                                style={{ borderColor: "#4b5563" }}
+                            >
+                                <div className="d-flex justify-content-between">
+                                    <div>
+                                        <p className="fw-bold mb-1">{item.nombre}</p>
+                                        <p className="mb-0">Cantidad: {item.cantidad}</p>
                                     </div>
-                                ))}
+                                    <p className="fw-bold fs-4 text-info">
+                                        ${(item.precio * item.cantidad).toLocaleString()}
+                                    </p>
+                                </div>
                             </div>
-                        )}
+                        ))
+                    )}
+
+                    <hr />
+
+                    <div className="p-4 rounded mb-3 bg-warning text-dark fw-bold fs-3">
+                        Total a pagar: ${total.toLocaleString()}
                     </div>
 
-                    {/* SEPARADOR */}
-                    <hr
-                        style={{
-                            height: "3px",
-                            background:
-                                "linear-gradient(to right, #22d3ee, #a855f7, #ec4899)",
-                            border: "none",
-                            margin: "2rem 0",
-                        }}
-                    />
-
-                    {/* TOTAL */}
-                    <div
-                        className="p-4 rounded mb-4"
-                        style={{
-                            background: "linear-gradient(to right, #fbbf24, #f97316)",
-                        }}
-                    >
-                        <div className="d-flex justify-content-between align-items-center">
-                            <span className="fs-3 fw-bold text-dark">TOTAL A PAGAR:</span>
-
-                            <span className="display-3 fw-bold text-dark">
-                ${total.toFixed(2)}
-              </span>
-                        </div>
-                    </div>
-
-                    {/* BOTONES */}
                     <div className="row g-3">
-                        <div className="col-12 col-md-6">
+                        <div className="col-6">
                             <button
                                 onClick={onBack}
-                                className="btn btn-lg btn-dark w-100 fw-bold"
+                                className="btn btn-dark w-100 fw-bold"
                                 style={{ border: "2px solid #4b5563" }}
                             >
                                 ← Volver
                             </button>
                         </div>
-
-                        <div className="col-12 col-md-6">
+                        <div className="col-6">
                             <button
                                 onClick={handleFinalizarCompra}
                                 disabled={carrito.length === 0}
-                                className="btn btn-lg w-100 fw-bold"
-                                style={
-                                    carrito.length === 0
-                                        ? {
-                                            background: "#4b5563",
-                                            color: "#9ca3af",
-                                            border: "none",
-                                            cursor: "not-allowed",
-                                        }
-                                        : {
-                                            background: "linear-gradient(to right, #10b981, #059669)",
-                                            border: "none",
-                                            color: "white",
-                                        }
-                                }
+                                className="btn btn-success w-100 fw-bold"
                             >
                                 ✓ Finalizar Compra
                             </button>
                         </div>
                     </div>
 
-                    {/* SEGURIDAD */}
                     <div className="text-center mt-4">
-                        <p
-                            className="small mb-0"
-                            style={{ color: "#facc15", fontWeight: "bold" }}
-                        >
+                        <p className="small fw-bold" style={{ color: "#facc15" }}>
                             🔒 Pago seguro y protegido
                         </p>
                     </div>
